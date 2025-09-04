@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.ruoyi.mapper.UserSensitiveRecordMapper">
+
+    <resultMap type="org.ruoyi.domain.vo.UserSensitiveRecordVo" id="UserSensitiveRecordVoResult">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="userName" column="user_name"/>
+        <result property="sessionId" column="session_id"/>
+        <result property="conversationId" column="conversation_id"/>
+        <result property="sensitiveContent" column="sensitive_content"/>
+        <result property="filterType" column="filter_type"/>
+        <result property="filterTypeName" column="filter_type_name"/>
+        <result property="filterReason" column="filter_reason"/>
+        <result property="matchedWords" column="matched_words"/>
+        <result property="userIp" column="user_ip"/>
+        <result property="userAgent" column="user_agent"/>
+        <result property="createTime" column="create_time"/>
+        <result property="contentType" column="content_type"/>
+        <result property="contentTypeName" column="content_type_name"/>
+        <result property="reviewStatus" column="review_status"/>
+        <result property="reviewStatusName" column="review_status_name"/>
+        <result property="reviewType" column="review_type"/>
+        <result property="reviewTypeName" column="review_type_name"/>
+        <result property="reviewTime" column="review_time"/>
+        <result property="reviewerId" column="reviewer_id"/>
+        <result property="reviewerName" column="reviewer_name"/>
+        <result property="reviewRemark" column="review_remark"/>
+    </resultMap>
+
+    <sql id="selectSensitiveRecordVo">
+        SELECT usr.id, usr.user_id, su.user_name, usr.session_id, usr.conversation_id,
+               usr.sensitive_content, usr.filter_type,
+               CASE usr.filter_type
+                   WHEN 1 THEN '本地词库'
+                   WHEN 2 THEN '火山云'
+                   ELSE '未知'
+               END as filter_type_name,
+               usr.filter_reason, usr.matched_words, usr.user_ip, usr.user_agent, 
+               DATE_FORMAT(usr.create_time, '%Y-%m-%d %H:%i:%s') as create_time,
+               usr.content_type,
+               CASE usr.content_type
+                   WHEN 1 THEN '用户输入'
+                   WHEN 2 THEN 'AI回复'
+                   ELSE '未知'
+               END as content_type_name,
+               usr.review_status,
+               CASE usr.review_status
+                   WHEN 0 THEN '无需审核'
+                   WHEN 1 THEN '待审核'
+                   WHEN 2 THEN '审核通过'
+                   WHEN 3 THEN '审核拒绝'
+                   ELSE '未知'
+               END as review_status_name,
+               usr.review_type,
+               CASE usr.review_type
+                   WHEN 0 THEN '无'
+                   WHEN 1 THEN '人工审核'
+                   WHEN 2 THEN 'AI审核'
+                   ELSE '未知'
+               END as review_type_name,
+               DATE_FORMAT(usr.review_time, '%Y-%m-%d %H:%i:%s') as review_time,
+               usr.reviewer_id,
+               reviewer.user_name as reviewer_name,
+               usr.review_remark
+        FROM user_sensitive_records usr
+        LEFT JOIN sys_user su ON usr.user_id = su.user_id
+        LEFT JOIN sys_user reviewer ON usr.reviewer_id = reviewer.user_id
+    </sql>
+
+    <select id="selectSensitiveRecordList" resultMap="UserSensitiveRecordVoResult">
+        <include refid="selectSensitiveRecordVo"/>
+        <where>
+            <if test="bo.userId != null">
+                AND usr.user_id = #{bo.userId}
+            </if>
+            <if test="bo.userName != null and bo.userName != ''">
+                AND su.user_name LIKE CONCAT('%', #{bo.userName}, '%')
+            </if>
+            <if test="bo.sessionId != null">
+                AND usr.session_id = #{bo.sessionId}
+            </if>
+            <if test="bo.conversationId != null and bo.conversationId != ''">
+                AND usr.conversation_id = #{bo.conversationId}
+            </if>
+            <if test="bo.filterType != null">
+                AND usr.filter_type = #{bo.filterType}
+            </if>
+            <if test="bo.sensitiveContent != null and bo.sensitiveContent != ''">
+                AND usr.sensitive_content LIKE CONCAT('%', #{bo.sensitiveContent}, '%')
+            </if>
+            <if test="bo.matchedWords != null and bo.matchedWords != ''">
+                AND usr.matched_words LIKE CONCAT('%', #{bo.matchedWords}, '%')
+            </if>
+            <if test="bo.userIp != null and bo.userIp != ''">
+                AND usr.user_ip = #{bo.userIp}
+            </if>
+            <if test="bo.createTimeBegin != null and bo.createTimeBegin != ''">
+                AND usr.create_time &gt;= #{bo.createTimeBegin}
+            </if>
+            <if test="bo.createTimeEnd != null and bo.createTimeEnd != ''">
+                AND usr.create_time &lt;= #{bo.createTimeEnd}
+            </if>
+            <if test="bo.contentType != null">
+                AND usr.content_type = #{bo.contentType}
+            </if>
+            <if test="bo.reviewStatus != null">
+                AND usr.review_status = #{bo.reviewStatus}
+            </if>
+            <if test="bo.reviewStatusIn != null and bo.reviewStatusIn.length > 0">
+                AND usr.review_status IN
+                <foreach item="status" collection="bo.reviewStatusIn" open="(" separator="," close=")">
+                    #{status}
+                </foreach>
+            </if>
+            <if test="bo.reviewType != null">
+                AND usr.review_type = #{bo.reviewType}
+            </if>
+            <if test="bo.reviewerId != null">
+                AND usr.reviewer_id = #{bo.reviewerId}
+            </if>
+            <if test="bo.reviewTimeBegin != null and bo.reviewTimeBegin != ''">
+                AND usr.review_time &gt;= #{bo.reviewTimeBegin}
+            </if>
+            <if test="bo.reviewTimeEnd != null and bo.reviewTimeEnd != ''">
+                AND usr.review_time &lt;= #{bo.reviewTimeEnd}
+            </if>
+        </where>
+        ORDER BY usr.create_time DESC
+    </select>
+
+    <select id="selectSensitiveRecordListNoPage" resultMap="UserSensitiveRecordVoResult">
+        <include refid="selectSensitiveRecordVo"/>
+        <where>
+            <if test="bo.userId != null">
+                AND usr.user_id = #{bo.userId}
+            </if>
+            <if test="bo.userName != null and bo.userName != ''">
+                AND su.user_name LIKE CONCAT('%', #{bo.userName}, '%')
+            </if>
+            <if test="bo.sessionId != null">
+                AND usr.session_id = #{bo.sessionId}
+            </if>
+            <if test="bo.conversationId != null and bo.conversationId != ''">
+                AND usr.conversation_id = #{bo.conversationId}
+            </if>
+            <if test="bo.filterType != null">
+                AND usr.filter_type = #{bo.filterType}
+            </if>
+            <if test="bo.sensitiveContent != null and bo.sensitiveContent != ''">
+                AND usr.sensitive_content LIKE CONCAT('%', #{bo.sensitiveContent}, '%')
+            </if>
+            <if test="bo.matchedWords != null and bo.matchedWords != ''">
+                AND usr.matched_words LIKE CONCAT('%', #{bo.matchedWords}, '%')
+            </if>
+            <if test="bo.userIp != null and bo.userIp != ''">
+                AND usr.user_ip = #{bo.userIp}
+            </if>
+            <if test="bo.createTimeBegin != null and bo.createTimeBegin != ''">
+                AND usr.create_time &gt;= #{bo.createTimeBegin}
+            </if>
+            <if test="bo.createTimeEnd != null and bo.createTimeEnd != ''">
+                AND usr.create_time &lt;= #{bo.createTimeEnd}
+            </if>
+            <if test="bo.contentType != null">
+                AND usr.content_type = #{bo.contentType}
+            </if>
+            <if test="bo.reviewStatus != null">
+                AND usr.review_status = #{bo.reviewStatus}
+            </if>
+            <if test="bo.reviewStatusIn != null and bo.reviewStatusIn.length > 0">
+                AND usr.review_status IN
+                <foreach item="status" collection="bo.reviewStatusIn" open="(" separator="," close=")">
+                    #{status}
+                </foreach>
+            </if>
+            <if test="bo.reviewType != null">
+                AND usr.review_type = #{bo.reviewType}
+            </if>
+            <if test="bo.reviewerId != null">
+                AND usr.reviewer_id = #{bo.reviewerId}
+            </if>
+            <if test="bo.reviewTimeBegin != null and bo.reviewTimeBegin != ''">
+                AND usr.review_time &gt;= #{bo.reviewTimeBegin}
+            </if>
+            <if test="bo.reviewTimeEnd != null and bo.reviewTimeEnd != ''">
+                AND usr.review_time &lt;= #{bo.reviewTimeEnd}
+            </if>
+        </where>
+        ORDER BY usr.create_time DESC
+    </select>
+
+    <select id="selectSensitiveRecordById" resultMap="UserSensitiveRecordVoResult">
+        <include refid="selectSensitiveRecordVo"/>
+        WHERE usr.id = #{id}
+    </select>
+
+    <select id="selectStatistics" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as total_count,
+            COUNT(CASE WHEN filter_type = 1 THEN 1 END) as local_filter_count,
+            COUNT(CASE WHEN filter_type = 2 THEN 1 END) as cloud_filter_count,
+            COUNT(CASE WHEN content_type = 1 THEN 1 END) as user_input_count,
+            COUNT(CASE WHEN content_type = 2 THEN 1 END) as ai_reply_count,
+            COUNT(CASE WHEN review_status = 0 THEN 1 END) as no_review_count,
+            COUNT(CASE WHEN review_status = 1 THEN 1 END) as pending_review_count,
+            COUNT(CASE WHEN review_status = 2 THEN 1 END) as approved_count,
+            COUNT(CASE WHEN review_status = 3 THEN 1 END) as rejected_count,
+            COUNT(CASE WHEN review_type = 1 THEN 1 END) as manual_review_count,
+            COUNT(CASE WHEN review_type = 2 THEN 1 END) as ai_review_count,
+            COUNT(DISTINCT user_id) as unique_users,
+            COUNT(CASE WHEN DATE(create_time) = CURDATE() THEN 1 END) as today_count,
+            COUNT(CASE WHEN create_time >= DATE_SUB(NOW(), INTERVAL 7 DAY) THEN 1 END) as week_count
+        FROM user_sensitive_records
+    </select>
+
+
+</mapper>

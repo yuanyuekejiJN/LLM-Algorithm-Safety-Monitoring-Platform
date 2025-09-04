@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.ruoyi.mapper.ChatMessageMapper">
+
+    <!-- 根据sessionId查询消息列表 -->
+    <select id="selectBySessionId" parameterType="Long" resultType="org.ruoyi.domain.vo.ChatMessageVo">
+        SELECT 
+            id,
+            user_id,
+            session_id,
+            content,
+            role,
+            deduct_cost,
+            total_tokens,
+            model_name,
+            create_time,
+            remark
+        FROM chat_message 
+        WHERE session_id = #{sessionId}
+        ORDER BY create_time ASC
+    </select>
+
+</mapper>

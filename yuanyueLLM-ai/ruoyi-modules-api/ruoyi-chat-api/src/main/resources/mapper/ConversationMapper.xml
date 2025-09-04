@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.ruoyi.mapper.ConversationMapper">
+
+    <!-- 会话列表查询结果映射 -->
+    <resultMap id="ConversationListResult" type="org.ruoyi.domain.vo.ConversationListVo">
+        <result property="conversationId"   column="conversation_id"   />
+        <result property="title"            column="title"             />
+        <result property="userName"         column="user_name"         />
+        <result property="userId"           column="user_id"           />
+        <result property="model"            column="model"             />
+        <result property="sessionCount"     column="session_count"     />
+        <result property="messageCount"     column="message_count"     />
+        <result property="startTime"        column="start_time"        />
+        <result property="lastTime"         column="last_time"         />
+        <result property="status"           column="status"            />
+        <result property="remark"           column="remark"            />
+    </resultMap>
+
+    <!-- 会话详情查询结果映射 -->
+    <resultMap id="ConversationDetailResult" type="org.ruoyi.domain.vo.ConversationDetailVo">
+        <result property="conversationId"   column="conversation_id"   />
+        <result property="title"            column="title"             />
+        <result property="userName"         column="user_name"         />
+        <result property="userId"           column="user_id"           />
+        <result property="model"            column="model"             />
+        <result property="startTime"        column="start_time"        />
+        <result property="lastTime"         column="last_time"         />
+        <result property="sessionCount"     column="session_count"     />
+        <result property="messageCount"     column="message_count"     />
+    </resultMap>
+
+    <!-- Session详情查询结果映射 -->
+    <resultMap id="SessionDetailResult" type="org.ruoyi.domain.vo.ConversationDetailVo$SessionDetailVo">
+        <result property="sessionId"        column="session_id"        />
+        <result property="sessionTitle"     column="session_title"     />
+        <result property="sessionContent"   column="session_content"   />
+        <result property="createTime"       column="create_time"       />
+    </resultMap>
+
+    <!-- 查询会话列表（分组统计） -->
+    <select id="selectConversationList" parameterType="org.ruoyi.domain.bo.ConversationQueryBo" resultMap="ConversationListResult">
+        SELECT 
+            s.conversation_id,
+            COALESCE(uc.conversation_title, MIN(s.session_title)) as title,
+            u.user_name,
+            s.user_id,
+            MIN(s.model) as model,
+            COUNT(DISTINCT s.id) as session_count,
+            COUNT(m.id) as message_count,
+            MIN(s.create_time) as start_time,
+            MAX(s.create_time) as last_time,
+            '进行中' as status,
+            MIN(s.remark) as remark
+        FROM chat_session s
+        LEFT JOIN chat_message m ON s.id = m.session_id
+        LEFT JOIN sys_user u ON s.user_id = u.user_id
+        LEFT JOIN user_conversations uc ON s.conversation_id = uc.conversation_id AND s.user_id = uc.user_id
+        WHERE s.conversation_id IS NOT NULL 
+        AND s.conversation_id != ''
+        <if test="bo.conversationId != null and bo.conversationId != ''">
+            AND s.conversation_id = #{bo.conversationId}
+        </if>
+        <if test="bo.userId != null">
+            AND s.user_id = #{bo.userId}
+        </if>
+        <if test="bo.userName != null and bo.userName != ''">
+            AND u.user_name LIKE CONCAT('%', #{bo.userName}, '%')
+        </if>
+        <if test="bo.model != null and bo.model != ''">
+            AND s.model = #{bo.model}
+        </if>
+        <if test="bo.title != null and bo.title != ''">
+            AND s.session_title LIKE CONCAT('%', #{bo.title}, '%')
+        </if>
+        <if test="bo.startTimeBegin != null and bo.startTimeBegin != ''">
+            AND s.create_time >= #{bo.startTimeBegin}
+        </if>
+        <if test="bo.startTimeEnd != null and bo.startTimeEnd != ''">
+            AND s.create_time &lt;= #{bo.startTimeEnd}
+        </if>
+        GROUP BY s.conversation_id, s.user_id, u.user_name, uc.conversation_title
+        ORDER BY last_time DESC
+    </select>
+
+    <!-- 查询会话详情基本信息 -->
+    <select id="selectConversationDetail" parameterType="String" resultMap="ConversationDetailResult">
+        SELECT 
+            s.conversation_id,
+            COALESCE(uc.conversation_title, MIN(s.session_title)) as title,
+            u.user_name,
+            s.user_id,
+            MIN(s.model) as model,
+            MIN(s.create_time) as start_time,
+            MAX(s.create_time) as last_time,
+            COUNT(DISTINCT s.id) as session_count,
+            COUNT(m.id) as message_count
+        FROM chat_session s
+        LEFT JOIN chat_message m ON s.id = m.session_id
+        LEFT JOIN sys_user u ON s.user_id = u.user_id
+        LEFT JOIN user_conversations uc ON s.conversation_id = uc.conversation_id AND s.user_id = uc.user_id
+        WHERE s.conversation_id = #{conversationId}
+        GROUP BY s.conversation_id, s.user_id, u.user_name, uc.conversation_title
+    </select>
+
+    <!-- 查询会话内的所有session详情 -->
+    <select id="selectSessionsByConversationId" parameterType="String" resultMap="SessionDetailResult">
+        SELECT 
+            s.id as session_id,
+            s.session_title,
+            s.session_content,
+            s.create_time
+        FROM chat_session s
+        WHERE s.conversation_id = #{conversationId}
+        ORDER BY s.create_time ASC
+    </select>
+
+    <!-- 根据conversationId查询所有sessionId -->
+    <select id="selectSessionIdsByConversationIds" resultType="Long">
+        SELECT id FROM chat_session 
+        WHERE conversation_id IN
+        <foreach item="conversationId" collection="conversationIds" open="(" separator="," close=")">
+            #{conversationId}
+        </foreach>
+    </select>
+
+    <!-- 根据conversationId删除所有相关的session -->
+    <delete id="deleteSessionsByConversationIds">
+        DELETE FROM chat_session 
+        WHERE conversation_id IN
+        <foreach item="conversationId" collection="conversationIds" open="(" separator="," close=")">
+            #{conversationId}
+        </foreach>
+    </delete>
+
+    <!-- 根据conversationId删除所有相关的message -->
+    <delete id="deleteMessagesByConversationIds">
+        DELETE FROM chat_message 
+        WHERE session_id IN (
+            SELECT id FROM chat_session 
+            WHERE conversation_id IN
+            <foreach item="conversationId" collection="conversationIds" open="(" separator="," close=")">
+                #{conversationId}
+            </foreach>
+        )
+    </delete>
+
+</mapper>

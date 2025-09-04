@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.ruoyi.mapper.UserConversationMapper">
+
+    <!-- 根据用户ID和会话组ID查询会话 -->
+    <select id="selectByUserIdAndConversationId" resultType="org.ruoyi.domain.UserConversation">
+        SELECT 
+            id,
+            user_id,
+            conversation_title,
+            conversation_id,
+            session_id,
+            is_current,
+            sort_order,
+            create_time,
+            update_time
+        FROM user_conversations 
+        WHERE user_id = #{userId} AND conversation_id = #{conversationId}
+        LIMIT 1
+    </select>
+
+    <!-- 更新会话标题 -->
+    <update id="updateConversationTitle">
+        UPDATE user_conversations 
+        SET 
+            conversation_title = #{conversationTitle},
+            update_time = NOW()
+        WHERE user_id = #{userId} AND conversation_id = #{conversationId}
+    </update>
+
+</mapper>
